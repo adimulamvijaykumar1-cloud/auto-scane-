@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ask Gemini · Coding Chatbot</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #1e293b;
+      --border: #263246;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --ok: #22c55e;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font: 14px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #172554 0%, var(--bg) 52%);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 16px;
+    }
+    .app {
+      width: min(980px, 100%);
+      height: calc(100vh - 32px);
+      background: rgba(17, 24, 39, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background: rgba(30, 41, 59, 0.72);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+    .badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.16);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+    }
+    .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    select, button, textarea {
+      font: inherit;
+      color: var(--text);
+    }
+    .sel, .btn {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .btn.primary:hover { background: var(--accent-hover); }
+    .btn:disabled { opacity: 0.55; cursor: wait; }
+    .ctx-bar {
+      padding: 8px 16px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.7);
+    }
+    .ctx-toggle {
+      background: none;
+      border: 0;
+      color: #93c5fd;
+      cursor: pointer;
+      padding: 2px 0;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .ctx-box {
+      width: 100%;
+      margin-top: 8px;
+      min-height: 82px;
+      max-height: 180px;
+      resize: vertical;
+      background: #090f1d;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .hidden { display: none !important; }
+    .chat-log {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .empty {
+      margin: auto;
+      text-align: center;
+      max-width: 520px;
+      color: var(--muted);
+    }
+    .msg {
+      max-width: 88%;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: rgba(37, 99, 235, 0.2);
+      border-color: rgba(59, 130, 246, 0.45);
+    }
+    .msg.assistant {
+      align-self: flex-start;
+      background: rgba(30, 41, 59, 0.75);
+      width: min(760px, 94%);
+    }
+    .msg.err {
+      align-self: flex-start;
+      background: rgba(127, 29, 29, 0.35);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fecaca;
+    }
+    .code-wrap {
+      margin-top: 10px;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #070b14;
+    }
+    .code-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 10px;
+      background: #0f172a;
+      border-bottom: 1px solid #1e293b;
+      font-size: 11px;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .code-pre {
+      margin: 0;
+      padding: 12px;
+      overflow-x: auto;
+      font: 12.5px/1.48 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: pre;
+    }
+    .composer {
+      border-top: 1px solid var(--border);
+      padding: 12px 16px;
+      background: rgba(15, 23, 42, 0.85);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--accent); color: #fff; }
+    .input-row { display: flex; gap: 10px; align-items: flex-end; }
+    .prompt-input {
+      flex: 1;
+      min-height: 46px;
+      max-height: 160px;
+      resize: vertical;
+      background: #090f1d;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .prompt-input:focus { outline: 2px solid rgba(59, 130, 246, 0.45); border-color: var(--accent); }
+    .status-line { font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div class="brand">
+        <span>✦ Ask Gemini Coding Chatbot</span>
+        <span class="badge" id="modelBadge">Connecting…</span>
+      </div>
+      <div class="controls">
+        <select class="sel" id="langSelect" title="Preferred programming language">
+          <option value="">Auto language</option>
+          <option value="cpp">C++</option>
+          <option value="python">Python</option>
+          <option value="javascript">JavaScript</option>
+          <option value="typescript">TypeScript</option>
+          <option value="java">Java</option>
+          <option value="sql">SQL</option>
+          <option value="go">Go</option>
+          <option value="rust">Rust</option>
+          <option value="c">C</option>
+        </select>
+        <button class="btn" id="clearBtn" type="button">New Chat</button>
+      </div>
+    </header>
+
+    <div class="ctx-bar">
+      <button class="ctx-toggle" id="ctxToggle" type="button">+ Attach code or problem statement</button>
+      <textarea class="ctx-box hidden" id="ctxBox" placeholder="Optional: paste starter code, error stack trace, or problem description here for context across your chat…"></textarea>
+    </div>
+
+    <section class="chat-log" id="chatLog">
+      <div class="empty" id="emptyState">
+        <h3>Ask Gemini Coding Assistant</h3>
+        <p>Ask me to write functions, solve DSA/coding problems, debug errors, optimize time/space complexity, write SQL queries, or generate unit tests.</p>
+      </div>
+    </section>
+
+    <footer class="composer">
+      <div class="chips">
+        <button class="chip" type="button" data-prompt="Write clean, optimal code for this problem with time and space complexity.">Write Solution</button>
+        <button class="chip" type="button" data-prompt="Debug this code and fix any edge-case or logic bugs.">Debug &amp; Fix</button>
+        <button class="chip" type="button" data-prompt="Optimize the time and space complexity of this code.">Optimize</button>
+        <button class="chip" type="button" data-prompt="Explain how this code works step by step.">Explain</button>
+        <button class="chip" type="button" data-prompt="Write edge-case unit tests for this code.">Unit Tests</button>
+      </div>
+      <div class="input-row">
+        <textarea class="prompt-input" id="promptInput" placeholder="Ask a coding question… (Enter to send, Shift+Enter for new line)"></textarea>
+        <button class="btn primary" id="sendBtn" type="button">Send</button>
+      </div>
+      <div class="status-line" id="statusLine">Ready</div>
+    </footer>
+  </main>
+
+  <script>
+    const history = [];
+    let busy = false;
+    const $ = (id) => document.getElementById(id);
+
+    async function loadHealth() {
+      try {
+        const res = await fetch("/health");
+        const data = await res.json();
+        $("modelBadge").textContent = data.ok ? `Ready · ${data.model}` : "Missing API key";
+      } catch {
+        $("modelBadge").textContent = "Server offline";
+      }
+    }
+
+    function appendMessage(role, text, code = "", language = "") {
+      $("emptyState")?.classList.add("hidden");
+      const wrap = document.createElement("div");
+      wrap.className = `msg ${role}`;
+      const body = document.createElement("div");
+      body.textContent = text;
+      wrap.appendChild(body);
+
+      if (code) {
+        const box = document.createElement("div");
+        box.className = "code-wrap";
+        const head = document.createElement("div");
+        head.className = "code-head";
+        const lang = document.createElement("span");
+        lang.textContent = language || "code";
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "btn";
+        copyBtn.textContent = "Copy Code";
+        copyBtn.onclick = async () => {
+          await navigator.clipboard.writeText(code);
+          copyBtn.textContent = "Copied!";
+          setTimeout(() => { copyBtn.textContent = "Copy Code"; }, 1200);
+        };
+        head.append(lang, copyBtn);
+        const pre = document.createElement("pre");
+        pre.className = "code-pre";
+        const codeEl = document.createElement("code");
+        codeEl.textContent = code;
+        pre.appendChild(codeEl);
+        box.append(head, pre);
+        wrap.appendChild(box);
+      }
+
+      $("chatLog").appendChild(wrap);
+      $("chatLog").scrollTop = $("chatLog").scrollHeight;
+    }
+
+    async function sendMessage(overrideText) {
+      if (busy) return;
+      const text = (overrideText ?? $("promptInput").value).trim();
+      if (!text) return;
+
+      if (!overrideText) $("promptInput").value = "";
+      appendMessage("user", text);
+      history.push({ role: "user", text });
+
+      busy = true;
+      $("sendBtn").disabled = true;
+      $("statusLine").textContent = "Thinking…";
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            messages: history,
+            pageContext: $("ctxBox").value.trim(),
+            language: $("langSelect").value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || `Request failed (${res.status})`);
+        }
+        const reply = data.reply || (data.code ? "Here is the code:" : "Done.");
+        appendMessage("assistant", reply, data.code || "", data.language || "");
+        history.push({
+          role: "assistant",
+          text: data.code ? `${reply}\n\n\`\`\`${data.language || ""}\n${data.code}\n\`\`\`` : reply
+        });
+        $("statusLine").textContent = `Answered via ${data.model || "Gemini"}`;
+      } catch (err) {
+        history.pop();
+        appendMessage("err", err.message || "Request failed.");
+        $("statusLine").textContent = "Error — try again";
+      } finally {
+        busy = false;
+        $("sendBtn").disabled = false;
+        $("promptInput").focus();
+      }
+    }
+
+    $("ctxToggle").onclick = () => {
+      const hidden = $("ctxBox").classList.toggle("hidden");
+      $("ctxToggle").textContent = hidden
+        ? "+ Attach code or problem statement"
+        : "− Hide attached code / problem context";
+    };
+
+    $("clearBtn").onclick = () => {
+      history.length = 0;
+      $("chatLog").replaceChildren($("emptyState"));
+      $("emptyState").classList.remove("hidden");
+      $("statusLine").textContent = "Started new chat";
+    };
+
+    $("sendBtn").onclick = () => sendMessage();
+    $("promptInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        void sendMessage();
+      }
+    });
+
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const prompt = chip.getAttribute("data-prompt");
+        if (prompt) void sendMessage(prompt);
+      });
+    });
+
+    void loadHealth();
+  </script>
+</body>
+</html>
